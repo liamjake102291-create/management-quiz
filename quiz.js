@@ -5,7 +5,7 @@ const chapters = new Map();
 let bookmarks = new Set();
 try { bookmarks = new Set(JSON.parse(archiveStore.getItem('management-saved') || '[]')); } catch {}
 
-const focusChapters = new Set(['第三章','第五章','第六章','第九章','第十章','第十二章']);
+const focusChapters = new Set(['第一章','第二章','第三章','第四章','第六章','第九章','第十章','第十二章']);
 function chapterLabel(name) {
   const star = focusChapters.has(name.split(' · ')[0]) ? '<i class="focus-star" role="img" aria-label="重点章节">★</i>' : '';
   return escapeHtml(name) + star;
