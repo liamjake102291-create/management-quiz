@@ -5,6 +5,11 @@ const chapters = new Map();
 let bookmarks = new Set();
 try { bookmarks = new Set(JSON.parse(archiveStore.getItem('management-saved') || '[]')); } catch {}
 
+const focusChapters = new Set(['第三章','第五章','第六章','第九章','第十章','第十二章']);
+function chapterLabel(name) {
+  const star = focusChapters.has(name.split(' · ')[0]) ? '<i class="focus-star" role="img" aria-label="重点章节">★</i>' : '';
+  return escapeHtml(name) + star;
+}
 function renderChapters() {
   const selector = $('#chapterSelect');
   const previous = selector.value;
@@ -31,7 +36,7 @@ function renderChapters() {
     const many = groups.length > 1;
     return `<div class="chapter">
       <button class="chapter-name" ${many?'aria-expanded="false"':''}>
-        <b>${pad(i+1)}</b>${escapeHtml(name)}<small>${count} 题</small>${many?icon('ChevronDown'):''}
+        <b>${pad(i+1)}</b><span>${chapterLabel(name)}</span><small>${count} 题</small>${many?icon('ChevronDown'):''}
       </button>
       <div class="groups" hidden>${many?groups.map(g=>`<button>${escapeHtml(g.part || g.group)}<small>${g.size} 题</small></button>`).join(''):''}</div>
     </div>`;
@@ -79,7 +84,7 @@ function resumePractice() {
 }
 function renderQuestions() {
   const group = $('#chapterSelect').value;
-  $('#chooseGroup span').textContent = group.replace(/章节(?= · |$)/,'章');
+  $('#chooseGroup span').innerHTML = chapterLabel(group.replace(/章节(?= · |$)/,'章'));
   [...$('#chapters').children].forEach((el,i)=>{
     const groups = [...chapters.values()][i];
     const j = groups.findIndex(g=>g.group===group);
@@ -291,7 +296,7 @@ const picker = $('#picker');
     let current;
     for (const [name, rows] of chapters) {
       const unit = document.createElement('button');
-      unit.textContent = name;
+      unit.innerHTML = chapterLabel(name);
       if (rows.some(row => row.group === select.value)) current = unit;
       unit.onclick = () => {
         for (const item of units.children) item.setAttribute('aria-pressed', item === unit);

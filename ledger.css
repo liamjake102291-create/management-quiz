@@ -96,7 +96,8 @@ body:has(#picker[open]){overflow:hidden}
 .pickerShade{position:fixed;inset:0;background:#050709aa;z-index:10000}
 #picker header{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 6px 18px;background:var(--panel);font-size:17px}
 #picker header button{width:44px;height:44px}
-.pickerBody{display:grid;grid-template-columns:31% 1fr;padding:10px 8px 16px}
+.focus-star{font:normal 14px/1 sans-serif;color:#e6a516;margin-left:4px}
+.pickerBody{display:grid;grid-template-columns:max(108px,31%) 1fr;padding:10px 8px 16px}
 .pickerBody>div{max-height:55vh;max-height:55dvh;overflow:auto;overscroll-behavior:contain;padding:0 6px}
 #units{border-right:1px solid var(--line)}
 .pickerBody button{width:100%;min-height:49px;padding:8px 6px;overflow-wrap:anywhere;font-size:15px;border:0;background:none;color:var(--sub);border-radius:6px}
