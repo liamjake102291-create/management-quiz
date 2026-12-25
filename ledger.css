@@ -166,6 +166,7 @@ body:has(#picker[open]){overflow:hidden}
 #resultText,.result p,.review-list p,#import p{margin:8px 0}
 .section-head{height:90px}
 .review-list>div{position:relative}
+.review-actions{display:flex;align-items:center;gap:14px}
 .review-list details{padding:18px 22px}
 #saved details{padding-right:66px}
 .review-list .bookmark{position:absolute;right:22px;top:12px}

@@ -69,10 +69,13 @@ const mockPlan = [
   {type:'single', total:20}
 ];
 const retryGroup = '@retry-v1';
+const savedGroup = '@saved-practice-v1';
+const mockChapters = new Set(['第一章','第二章','第三章','第四章','第五章','第六章','第九章','第十章','第十二章']);
 let mode = '#practice';
 function progressGroup(view) {
   if (view==='#retry') return retryGroup;
   if (view==='#mock') return mockGroup;
+  if (view==='#saved-practice') return savedGroup;
   return $('#chapterSelect').value;
 }
 
@@ -89,7 +92,7 @@ function makeMockPaper() {
   const used = new Set();
   return mockPlan.flatMap(({type,total})=>{
     const part=[];
-    for (const q of shuffle(baseQuestions.filter(q=>q.type===type))) {
+    for (const q of shuffle(baseQuestions.filter(q=>q.type===type && mockChapters.has(chapterOf(q).split(' · ')[0])))) {
       const key=stemKey(q);
       if (used.has(key)) continue;
       used.add(key);
@@ -103,7 +106,7 @@ function makeMockPaper() {
 function restoreMock(saved) {
   const bank = new Map(baseQuestions.map(q=>[q.id,q]));
   const paper = [...saved.keys()].map(id=>bank.get(id));
-  if (paper.some(q=>!q) || new Set(paper.map(stemKey)).size!==paper.length) return null;
+  if (paper.some(q=>!q || !mockChapters.has(chapterOf(q).split(' · ')[0])) || new Set(paper.map(stemKey)).size!==paper.length) return null;
   let start=0;
   for (const {type,total} of mockPlan) {
     const part=paper.slice(start,start+total);
@@ -141,11 +144,20 @@ function resumePractice() {
   else $('#practice').scrollIntoView();
 }
 function renderQuestions(view='#practice', fresh=false) {
-  const retry=view==='#retry', mock=view==='#mock';
+  const retry=view==='#retry', mock=view==='#mock', savedPractice=view==='#saved-practice';
   const draft = fresh ? null : readProgress('group:'+progressGroup(view));
   const saved = new Map(Array.isArray(draft?.rows) ? draft.rows : []);
   let restored=false;
-  if (retry) {
+  if (savedPractice) {
+    const bank=allQuestions().filter(q=>bookmarks.has(q.id));
+    if (!bank.length) { location.hash='#saved'; return; }
+    const byId=new Map(bank.map(q=>[q.id,q]));
+    activeQuestions=[...saved.keys()].map(id=>byId.get(id)).filter(Boolean);
+    const included=new Set(activeQuestions.map(q=>q.id));
+    activeQuestions.push(...bank.filter(q=>!included.has(q.id)));
+    for (const id of [...saved.keys()]) if (!byId.has(id)) saved.delete(id);
+    restored=!!draft && saved.size===bank.length && activeQuestions.length===bank.length;
+  } else if (retry) {
     activeQuestions=retryQuestions();
     if (!activeQuestions.length) {
       location.hash='#wrong';
@@ -162,17 +174,18 @@ function renderQuestions(view='#practice', fresh=false) {
   }
   mode=view;
   $('#retryInfo').hidden=!retry;
+  $('#savedPracticeInfo').hidden=!savedPractice;
   $('#retryNext').hidden=true;
   $('#practice').classList.remove('retry-complete');
-  $('#resetBtn').hidden=false;
+  $('#resetBtn').hidden=retry;
   $('#mockInfo').hidden=!mock;
-  $('#chapterDirectory').hidden=mock || retry;
-  $('#shuffleBtn').hidden=mock || retry;
-  $('#resetBtn').title=mock?'重做本卷':'重新作答';
+  $('#chapterDirectory').hidden=mock || retry || savedPractice;
+  $('#shuffleBtn').hidden=mock || retry || savedPractice;
+  $('#resetBtn').title=mock?'重做本卷':savedPractice?'重新练习收藏':'重新作答';
   $('#resetBtn').setAttribute('aria-label',$('#resetBtn').title);
   $('.actions a').hash=view;
   $('#totalStat').textContent=activeQuestions.length;
-  resumeIndex=restored || !mock ? activeQuestions.findIndex(q=>q.id===draft?.position) : -1;
+  resumeIndex=restored || (!mock && !savedPractice) ? activeQuestions.findIndex(q=>q.id===draft?.position) : -1;
   drawPaper(saved);
   if (restored && draft?.submitted) markResults(true);
   if (!retry && (!initializingArchive || (mock && !restored))) saveProgress();
@@ -316,6 +329,8 @@ function markResults(restoring = false) {
     $('#resetBtn').hidden=true;
     $('#retryNext').textContent=remaining?'再练剩余 '+remaining+' 题':'返回错题复盘';
     $('#retryNext').hidden=false;
+  } else if (mode==='#saved-practice') {
+    saveProgress();
   } else {
     saveProgress();
     saveHistory(wrong.filter(x=>x.your));
@@ -353,6 +368,7 @@ function renderHistory() {
 function renderSaved() {
   const saved=allQuestions().filter(q=>bookmarks.has(q.id));
   $('#savedCount').textContent=saved.length+' 题';
+  $('#savedPracticeStart').hidden=!saved.length;
   $('#savedList').innerHTML=saved.map(q=>`<div>${review(q,q.stem,chapterOf(q))}${bookmark(q)}</div>`).join('')||'<div class="empty">暂无收藏题目</div>';
   $('#savedList').querySelectorAll('.bookmark').forEach((b,i)=>b.onclick=()=>toggleSaved(saved[i]));
 }
@@ -369,10 +385,11 @@ function toggleSaved(q) {
 function route() {
   const hash=location.hash;
   const view=['#wrong','#saved','#import'].includes(hash)?hash:'#practice';
-  const target=['#mock','#retry'].includes(hash)?hash:view;
+  const target=['#mock','#retry','#saved-practice'].includes(hash)?hash:view;
   if (view==='#practice' && (target!==mode || target==='#retry')) renderQuestions(target);
   document.querySelectorAll('.view').forEach(el=>el.hidden=el!==$(view));
-  document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash===(target==='#retry'?'#wrong':target)?'page':'false'));
+  const activeNav=target==='#retry'?'#wrong':target==='#saved-practice'?'#saved':target;
+  document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash===activeNav?'page':'false'));
   if(view==='#saved') renderSaved();
   if(view==='#practice' && hash!=='#top' && resumeIndex>=0) resumePractice();
   else if(!hash || hash==='#top') window.scrollTo(0,0);
@@ -493,6 +510,10 @@ $('#retryNext').onclick=()=>{
     return;
   }
   renderQuestions('#retry',true);
+  $('#practice').scrollIntoView();
+};
+$('#savedPracticeStart').onclick=()=>{
+  location.hash='#saved-practice';
   $('#practice').scrollIntoView();
 };
 $('#resetBtn').onclick=()=>{
